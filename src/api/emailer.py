@@ -253,7 +253,7 @@ def _md_to_html(md_text: str, cid_images: dict | None = None) -> str:
                     f'<div style="text-align:center;margin:16px 0">'
                     f'<img src="{src}" alt="{escape(latex_content)}" '
                     f'width="{w}" height="{h}" '
-                    f'style="width:{w}px;height:{h}px;max-width:none;'
+                    f'style="width:{w}px;max-width:100%;height:auto;'
                     f'vertical-align:middle;border:none;display:inline-block;">'
                     f'</div>'
                 )

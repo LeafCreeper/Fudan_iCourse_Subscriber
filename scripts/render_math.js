@@ -10,7 +10,8 @@ const {AllPackages} = require('mathjax-full/js/input/tex/AllPackages.js');
 const adaptor = liteAdaptor();
 RegisterHTMLHandler(adaptor);
 const input = new TeX({
-  packages: AllPackages,
+  // Let unknown commands throw so the email can show the original TeX.
+  packages: AllPackages.filter(name => name !== 'noundefined'),
   formatError: (_jax, error) => { throw error; },
 });
 const output = new SVG({fontCache: 'local'});
