@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Local offline MathJax renderer for iCourse emails and PDFs",
+  "dependencies": {
+    "mathjax-full": "3.2.2"
+  }
+}
