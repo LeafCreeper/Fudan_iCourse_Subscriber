@@ -20,11 +20,18 @@ USER_AGENT = (
     "Chrome/120.0.0.0 Safari/537.36"
 )
 
-# 模型服务商配置（按列表顺序作为优先级，从前往后尝试）。
-# 用户可以在这里随意添加/删除/重排服务商和模型。
-# 兼容性：只设置 DASHSCOPE_API_KEY 也能跑（modelscope 项的 api_key 直接读取它）。
-# 同名 provider 多次出现 → resolve_model_providers() 把它们的 models 合并到首次出
-# 现的那条；这避免 Summarizer 内部按 name 索引 client 字典时被后写覆盖。
+# 程序从上到下尝试供应商，每家按 models 的顺序逐个尝试，成功即停止。
+# 移动整个 {...} 配置块即可调整优先级。例如把 custom_2 移到最前面就会优先使用它。
+#
+# 除内置供应商外，最多可接入两个兼容 OpenAI Chat Completions 的端点，无需修改工作流。
+# 1. 找到下方的 custom_1 或 custom_2，在 default_base_url 中直接填写接口根地址，
+#    例如 "https://api.example.com/v1"，不含 /chat/completions。
+# 2. 在 models 中填写实际模型 ID，例如 ["model-a", "model-b"]。
+#    name 可以改名，请保持唯一（同名会合并模型）。不要改动 api_key_env。
+# 3. 在仓库 Settings → Secrets and variables → Actions 中只需添加对应的 API Key。
+#    custom_1 使用 CUSTOM_PROVIDER_1_API_KEY，custom_2 使用 CUSTOM_PROVIDER_2_API_KEY。
+#    本地运行时设置同名环境变量。不要把 API Key 写进代码。
+# 缺少密钥、地址或模型时自动跳过。将 models 设为 [] 即可停用该供应商。
 MODEL_PROVIDERS: list[dict] = [
     {
         "name": "modelscope",
@@ -33,8 +40,7 @@ MODEL_PROVIDERS: list[dict] = [
         "default_base_url": "https://api-inference.modelscope.cn/v1/",
         "models": [
             "deepseek-ai/DeepSeek-V4-Pro-0813",
-            "deepseek-ai/DeepSeek-V4.1-Flash"
-            
+            "deepseek-ai/DeepSeek-V4.1-Flash",
         ],
     },
     {
@@ -43,21 +49,9 @@ MODEL_PROVIDERS: list[dict] = [
         "base_url_env": "DEEPSEEK_BASE_URL",
         "default_base_url": "https://api.deepseek.com/v1",
         "models": [
-            "deepseek-v4-flash"
+            "deepseek-v4-flash",
         ],
     },
-    # {
-    #     "name": "modelscope",
-    #     "api_key_env": "DASHSCOPE_API_KEY",
-    #     "base_url_env": "DASHSCOPE_BASE_URL",
-    #     "default_base_url": "https://api-inference.modelscope.cn/v1/",
-    #     "models": [
-    #         "deepseek-ai/DeepSeek-V3.2",
-    #         "ZhipuAI/GLM-5",
-    #         "MiniMax/MiniMax-M2.5",
-    #         "Qwen/Qwen3.5-397B-A17B",
-    #     ],
-    # },
     {
         "name": "gemini",
         "api_key_env": "GEMINI_API_KEY",
@@ -67,14 +61,26 @@ MODEL_PROVIDERS: list[dict] = [
             "gemini-2.5-flash",
             "gemini-3-flash-preview",
         ],
-    }
+    },
+    {
+        "name": "custom_1",
+        "api_key_env": "CUSTOM_PROVIDER_1_API_KEY",
+        "default_base_url": "",
+        "models": [],
+    },
+    {
+        "name": "custom_2",
+        "api_key_env": "CUSTOM_PROVIDER_2_API_KEY",
+        "default_base_url": "",
+        "models": [],
+    },
 ]
 
 
 def resolve_model_providers() -> list[dict]:
     """Resolve MODEL_PROVIDERS into runtime configs.
 
-    Drops providers whose api_key env var is unset. Same-name entries get
+    Skips entries without a key, URL or models. Same-name entries get
     their model lists merged into the first occurrence (Summarizer's client
     dict keys on name and would otherwise collide).
 
@@ -87,15 +93,15 @@ def resolve_model_providers() -> list[dict]:
         api_key = os.environ.get(p["api_key_env"], "").strip()
         if not api_key:
             continue
-        base_url = (
-            os.environ.get(p.get("base_url_env", ""), "").strip()
-            or p.get("default_base_url", "")
-        )
-        if not base_url:
+        base_url = p.get("default_base_url", "").strip()
+        if url_env := p.get("base_url_env"):
+            base_url = os.environ.get(url_env, "").strip() or base_url
+        models = [model.strip() for model in p["models"] if model.strip()]
+        if not base_url or not models:
             continue
         if p["name"] in by_name:
             existing = by_name[p["name"]]
-            for m in p["models"]:
+            for m in models:
                 if m not in existing["models"]:
                     existing["models"].append(m)
             continue
@@ -103,7 +109,7 @@ def resolve_model_providers() -> list[dict]:
             "name": p["name"],
             "api_key": api_key,
             "base_url": base_url,
-            "models": list(p["models"]),
+            "models": models,
         }
         resolved.append(entry)
         by_name[p["name"]] = entry
