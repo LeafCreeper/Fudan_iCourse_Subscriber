@@ -48,6 +48,23 @@ jobs:
         if: steps.cache-pip.outputs.cache-hit != 'true'
         run: pip install -r requirements.txt
 
+      - name: Install local math renderer dependencies
+        if: inputs.export_type != 'Markdown'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcairo2
+
+      - name: Set up Node.js
+        if: inputs.export_type != 'Markdown'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install local math renderer
+        if: inputs.export_type != 'Markdown'
+        run: npm ci --omit=dev
+
       - name: Install PDF dependencies
         if: inputs.export_type == 'PDF'
         run: |
@@ -145,3 +162,10 @@ jobs:
           else
             python scripts/export_course.py --course-id "$EXPORT_COURSE_ID" $EXPORT_FLAG
           fi
+
+  request-cleanup:
+    needs: export
+    if: ${{ always() }}
+    permissions:
+      actions: write
+    uses: ./.github/workflows/request-cleanup.yml
