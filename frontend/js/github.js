@@ -204,24 +204,47 @@ async function _setCourseIdsSecret(owner, repo, token, courseIds) {
   // repo's public key and writes it as the ``COURSE_IDS`` secret in one
   // round-trip.  Returns the canonical list that was written so the UI
   // can confirm the saved state.
+  const value = (Array.isArray(courseIds) ? courseIds : [])
+    .map(String).map((s) => s.trim()).filter(Boolean).join(",");
+  await _setEncryptedRepoSecret(owner, repo, token, "COURSE_IDS", value);
+  return value;
+}
+
+async function _setEncryptedRepoSecret(owner, repo, token, name, value) {
   const sodium = await _ensureSodium();
   const pub = await _getRepoPublicKey(owner, repo, token);
-  const value = (Array.isArray(courseIds) ? courseIds : [])
-    .map(String)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .join(",");
-  // sealed box: anyone with the public key can encrypt; only the matching
-  // private key (held by GitHub Actions runner) can decrypt.
   const cipher = sodium.crypto_box_seal(
     sodium.from_string(value),
     sodium.from_base64(pub.key, sodium.base64_variants.ORIGINAL),
   );
-  const cipherB64 = sodium.to_base64(
-    cipher, sodium.base64_variants.ORIGINAL,
-  );
-  await _putRepoSecret(owner, repo, token, "COURSE_IDS", cipherB64, pub.key_id);
+  await _putRepoSecret(owner, repo, token, name,
+    sodium.to_base64(cipher, sodium.base64_variants.ORIGINAL), pub.key_id);
+}
+
+function _encodeSummaryPrompts(globalPrompt, courseRows) {
+  const bytes = (s) => new TextEncoder().encode(s).length;
+  const clean = (s) => {
+    const value = s.trim();
+    if (bytes(value) > 12000) throw new Error("每条提示词最多 12000 UTF-8 字节。");
+    return value;
+  };
+  const courses = Object.create(null);
+  for (const row of courseRows) {
+    const id = row.courseId.trim();
+    const prompt = clean(row.prompt);
+    if (!id && !prompt) continue;
+    if (!/^[0-9]+$/.test(id)) throw new Error("课程 ID 必须为数字。");
+    if (Object.hasOwn(courses, id)) throw new Error("同一课程 ID 不能重复配置。");
+    courses[id] = prompt;
+  }
+  const value = JSON.stringify({global: clean(globalPrompt), courses});
+  if (bytes(value) > 45000) throw new Error("提示词配置总计最多 45000 UTF-8 字节。");
   return value;
+}
+
+async function _setSummaryPromptsSecret(owner, repo, token, globalPrompt, courseRows) {
+  const value = _encodeSummaryPrompts(globalPrompt, courseRows);
+  await _setEncryptedRepoSecret(owner, repo, token, "SUMMARY_PROMPTS", value);
 }
 
 async function _triggerSingleRunWorkflow(owner, repo, ref, token, courseIds, useOfficial) {
@@ -338,5 +361,6 @@ window.ICS.github = {
   getRepoPublicKey: _getRepoPublicKey,
   putRepoSecret: _putRepoSecret,
   setCourseIdsSecret: _setCourseIdsSecret,
+  setSummaryPromptsSecret: _setSummaryPromptsSecret,
   getCourseIdsSecretInfo: _getCourseIdsSecretInfo,
 };

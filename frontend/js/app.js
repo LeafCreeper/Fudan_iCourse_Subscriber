@@ -261,6 +261,8 @@ document.addEventListener("alpine:init", () => {
     setup: { token: "", stuid: "", uispsw: "" },
     setupError: "", setupTesting: false,
     settingsForm: {}, showSecrets: {},
+    summaryPromptGlobal: "", summaryPromptCourses: [],
+    summaryPromptRowId: 0, summaryPromptSaving: false, summaryPromptNote: "",
     exportDialogOpen: false, exportSelection: {}, exportingPdf: false,
     deleteDialogOpen: false, deleteSelection: {}, deletingCourses: false,
     repoOwner: "", repoName: "", dataBranch: "data",
@@ -754,9 +756,40 @@ document.addEventListener("alpine:init", () => {
       const c = _loadCreds();
       if (c) await this._loadDB(c);
     },
+    addSummaryPromptCourse() {
+      this.summaryPromptCourses.push({key: ++this.summaryPromptRowId, courseId: "", prompt: ""});
+    },
+    async saveSummaryPrompts() {
+      if (this.summaryPromptSaving) return;
+      const creds = _loadCreds();
+      const saved = _loadSettings();
+      this.summaryPromptNote = "";
+      if (!creds?.token || !saved.owner || !saved.repo) {
+        this.summaryPromptNote = "请先保存 GitHub 仓库连接设置。";
+        return;
+      }
+      if (saved.owner !== this.repoOwner || saved.repo !== this.repoName) {
+        this.summaryPromptNote = "仓库已修改，请先 Save & Reload。";
+        return;
+      }
+      if (!confirm(`将整体替换 ${saved.owner}/${saved.repo} 的 SUMMARY_PROMPTS。GitHub 不允许读取已有 Secret，请确认已填入所有需要保留的提示词。继续？`)) return;
+      this.summaryPromptSaving = true;
+      try {
+        await ICS.github.setSummaryPromptsSecret(saved.owner, saved.repo, creds.token,
+          this.summaryPromptGlobal, this.summaryPromptCourses);
+        this.summaryPromptNote = "已保存，下次摘要生成生效。已有摘要不会自动重写。";
+      } catch (e) {
+        this.summaryPromptNote = e?.message || "保存失败";
+      } finally {
+        this.summaryPromptSaving = false;
+      }
+    },
     clearAllData() {
       if (!confirm("Clear all saved credentials?")) return;
       this.agent?.clearCredentials();
+      this.summaryPromptGlobal = "";
+      this.summaryPromptCourses = [];
+      this.summaryPromptNote = "";
       localStorage.removeItem(_LS + "creds");
       localStorage.removeItem(_LS + "settings");
       localStorage.removeItem(_LS + "lastSubscribed");
