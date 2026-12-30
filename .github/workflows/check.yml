@@ -189,6 +189,7 @@ jobs:
           GEMINI_BASE_URL: ${{ secrets.GEMINI_BASE_URL }}
           CUSTOM_PROVIDER_1_API_KEY: ${{ secrets.CUSTOM_PROVIDER_1_API_KEY }}
           CUSTOM_PROVIDER_2_API_KEY: ${{ secrets.CUSTOM_PROVIDER_2_API_KEY }}
+          SUMMARY_PROMPTS: ${{ secrets.SUMMARY_PROMPTS }}
         run: python -u main.py
 
       - name: Deploy database to data branch

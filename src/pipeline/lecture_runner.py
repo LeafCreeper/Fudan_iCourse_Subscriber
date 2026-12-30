@@ -154,7 +154,7 @@ class LectureRunner:
             return None
 
         summary = self._summarize(
-            sub_id, course_title, transcript, transcript_segments,
+            course_id, sub_id, course_title, transcript, transcript_segments,
         )
         if summary is None:
             self._release_audio(sub_id)
@@ -367,7 +367,7 @@ class LectureRunner:
             )
             return None
 
-    def _summarize(self, sub_id: str, course_title: str, transcript: str,
+    def _summarize(self, course_id: str, sub_id: str, course_title: str, transcript: str,
                    transcript_segments: list[dict] | None) -> Optional[str]:
         try:
             kept_pages = self._db.get_done_ppt_pages(sub_id)
@@ -380,7 +380,7 @@ class LectureRunner:
                 f" — mode={mode}, prompt={len(prompt_text)} chars"
             )
             summary, model_used = self._summarizer.summarize(
-                course_title, prompt_text,
+                course_title, prompt_text, course_id=course_id,
             )
             self._reporter.info(
                 f"    [OK] Summary by {model_used}: {len(summary)} chars"

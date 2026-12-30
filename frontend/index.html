@@ -803,6 +803,33 @@
     </button>
 
 
+    <form class="mt-8 pt-6 border-t border-gray-200 space-y-3" @submit.prevent="saveSummaryPrompts()">
+      <h2 class="text-lg font-bold text-gray-800">课程摘要提示词</h2>
+      <p class="text-xs text-gray-600">全局提示词适用于所有课程，课程专属提示词优先。仅影响之后生成的摘要，不会重新处理旧课次。</p>
+      <p class="text-xs text-gray-600">此表单是本次页面的草稿，不会读取已有 Secret。保存会整体替换 SUMMARY_PROMPTS；全空保存恢复默认。请勿填写密码或 API key，提示词会随课程资料发送给所选模型。</p>
+      <label class="block text-sm text-gray-700" for="summary-prompt-global">全局提示词</label>
+      <textarea id="summary-prompt-global" x-model="summaryPromptGlobal" rows="4" :disabled="summaryPromptSaving"
+                placeholder="例如：优先提取教师明确提到的考试范围、重点和不考内容。"
+                class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none"></textarea>
+      <template x-for="(row, i) in summaryPromptCourses" :key="row.key">
+        <div class="border rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-sm text-gray-700" :for="'summary-course-' + row.key">课程 ID</label>
+            <button type="button" @click="summaryPromptCourses.splice(i, 1)" :disabled="summaryPromptSaving" class="text-xs text-red-600">移除</button>
+          </div>
+          <input :id="'summary-course-' + row.key" x-model="row.courseId" inputmode="numeric" :disabled="summaryPromptSaving"
+                 placeholder="例如 12345" class="w-full border rounded-lg px-3 py-2 text-sm">
+          <label class="block text-sm text-gray-700" :for="'summary-preference-' + row.key">课程专属提示词</label>
+          <textarea :id="'summary-preference-' + row.key" x-model="row.prompt" rows="3" :disabled="summaryPromptSaving"
+                    placeholder="例如：保留公式推导，区分条件与结论。" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+        </div>
+      </template>
+      <button type="button" @click="addSummaryPromptCourse()" :disabled="summaryPromptSaving" class="text-sm text-blue-600">+ 添加课程专属提示词</button>
+      <button type="submit" :disabled="summaryPromptSaving" class="w-full bg-blue-500 text-white py-2.5 rounded-lg font-medium disabled:opacity-50"
+              x-text="summaryPromptSaving ? '保存中…' : '保存摘要提示词'"></button>
+      <p class="text-sm text-gray-600" role="status" x-text="summaryPromptNote"></p>
+    </form>
+
     <template x-if="agent">
       <form class="agent-settings" @submit.prevent="agent.save()">
         <h2 class="text-lg font-bold text-gray-800">课程问答</h2>

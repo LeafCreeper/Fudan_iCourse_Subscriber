@@ -5,6 +5,7 @@ import time
 from openai import OpenAI
 
 from src.runtime import config
+from src.ai.summary_prompts import SummaryPrompts
 
 SYSTEM_PROMPT= r"""你是一个专业的课程助教。你的任务是根据用户提供的课程录音文本和ppt文字ocr部分，生成用于学生自学和期末复习的详细笔记。
 1. **直接输出**：不要包含任何"好的"、"没问题"、"以下是总结"等客套话，不要输出全局课程名称大标题（由系统自动生成），直接开始总结即可。
@@ -77,6 +78,7 @@ class Summarizer:
     """
 
     def __init__(self):
+        self.summary_prompts = SummaryPrompts.parse(config.SUMMARY_PROMPTS)
         self.providers = config.resolve_model_providers()
         if not self.providers:
             raise ValueError(
@@ -89,12 +91,12 @@ class Summarizer:
         }
 
     def _call_llm(self, client: OpenAI, model: str,
-                  title: str, content: str) -> str:
+                  title: str, content: str, system_prompt: str) -> str:
         t0 = time.time()
         response = client.chat.completions.create(
             model=model,
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": system_prompt},
                 {
                     "role": "user",
                     # 注意：这里的 1:7 与 system prompt 中声称的 1:8 不一致是有意为之
@@ -130,7 +132,8 @@ class Summarizer:
             )
         return result
 
-    def summarize(self, title: str, content: str) -> tuple[str, str]:
+    def summarize(self, title: str, content: str, *,
+                  course_id: str | None = None) -> tuple[str, str]:
         """Summarize lecture, trying providers in MODEL_PROVIDERS order.
 
         Returns (summary, model_used) where model_used is "{provider}/{model}".
@@ -141,13 +144,14 @@ class Summarizer:
         if not content or not content.strip():
             return ("（内容为空）", "")
 
+        system_prompt = self.summary_prompts.system_prompt(SYSTEM_PROMPT, course_id)
         errors = []
         for provider in self.providers:
             client = self._clients[provider["name"]]
             for model in provider["models"]:
                 model_id = f"{provider['name']}/{model}"
                 try:
-                    result = self._call_llm(client, model, title, content)
+                    result = self._call_llm(client, model, title, content, system_prompt)
                     return (result, model_id)
                 except Exception as e:
                     print(f"[Summarizer] {model_id} failed: "

@@ -116,6 +116,9 @@ def resolve_model_providers() -> list[dict]:
     return resolved
 
 
+# Optional JSON summary preferences: {"global": "...", "courses": {"12345": "..."}}
+SUMMARY_PROMPTS = os.environ.get("SUMMARY_PROMPTS", "")
+
 # Legacy compatibility shims (kept so other modules importing these don't break)
 DASHSCOPE_API_KEY = os.environ.get("DASHSCOPE_API_KEY", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")

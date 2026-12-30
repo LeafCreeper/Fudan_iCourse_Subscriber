@@ -37,6 +37,7 @@
 | `UISPSW` | ✅ | UIS 统一身份认证密码 | `your_password` |
 | `UIS_TOTP_SECRET` | ✅ | 二次验证要求的动态口令（OTP）（见下） | `XXW33***********` |
 | `COURSE_IDS` | ✅ | 要监控的课程 ID，多个用英文逗号分隔 | `35472,30251` |
+| `SUMMARY_PROMPTS` | ⬜ | 自定义课程摘要偏好（JSON，见下方） | `{"global":"优先考试信息"}` |
 | `DASHSCOPE_API_KEY` | ⬜ | ModelScope 平台 API Key | `ms-xxxxxxxx` |
 | `DEEPSEEK_API_KEY` | ⬜ | DeepSeek API Key（推荐） | `sk-xxxxxxxx` |
 | `GEMINI_API_KEY` | ⬜ | Gemini API Key | `AIza...` |
@@ -87,6 +88,26 @@
 - **立即触发**：也可通过前端页面点击「触发订阅检查」按钮
 
 首次运行会处理所有已有录播，后续只处理新增课次。
+
+### 可选：自定义课程摘要提示词
+
+默认摘要规则保持不变。希望调整摘要重点或详略时，可以在仓库 Actions Secrets 中创建 `SUMMARY_PROMPTS`，值为 JSON，例如：
+
+```json
+{
+  "global": "优先整理教师明确提及的考试范围、题型和不考内容，区分明确要求与推测。",
+  "courses": {
+    "35472": "保留公式推导、解题步骤与适用条件。",
+    "30251": "突出中英文术语、名词解释及简答题关键词。"
+  }
+}
+```
+
+`global` 适用于所有课程；`courses` 按实际课程 ID 匹配，专属偏好优先于全局偏好。两者都是可选项。默认的 Markdown/LaTeX 格式和忠于课堂材料的要求仍然保留。不要填写账号密码、API Key 或未经授权的资料；摘要偏好会随原有课堂文本发送给配置的模型供应商。
+
+也可以在部署后的前端 `Settings → 课程摘要提示词` 填写并保存，需要 GitHub PAT 的 `Secrets: Read and write` 权限。GitHub 不提供读取 Secret 值的接口，编辑器不是已保存值的回显；每次保存是完整替换，请填写需要保留的全部偏好。留空保存或将 Secret 设为空即可复原默认行为。每条偏好限 12000 UTF-8 字节，全部 JSON 限 45000 字节。
+
+该配置适用于 `iCourse Check`、`Single Run` 和本地运行（设置同名环境变量），**仅影响后续摘要请求，不会自动重新处理已完成课次或重复调用 API**。
 
 ### 更新你的程序
 
